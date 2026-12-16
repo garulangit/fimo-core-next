@@ -32,7 +32,7 @@ async function StaffShell({children}:{children:React.ReactNode}) {
   return <>
     <Splash/><Suspense fallback={null}><NavProgress/></Suspense>
     <a className="skip-main" href="#main-content">Lewati navigasi</a>
-    <div className="orbs" aria-hidden="true"><i/><i/></div><div className="shell">
+    <div className="aurora-mist" aria-hidden="true" /><div className="shell">
       <div className="main-col">
       <aside className="sidebar" id="staff-sidebar" aria-label="Menu staf"><div className="brand brand-logo"><div style={{width:148}}><LogoFull/></div>
         <div className="oms" style={{fontSize:15,marginTop:2}}>FIMO<span className="grad-text">.</span></div></div>

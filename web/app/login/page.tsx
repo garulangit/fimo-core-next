@@ -21,7 +21,7 @@ export default async function LoginPage({
   const { error } = await searchParams;
   return (
     <>
-      <div className="orbs" aria-hidden="true"><i/><i/></div>
+      <div className="aurora-mist" aria-hidden="true" />
       <div className="auth-wrap">
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, width: "100%", maxWidth: 408 }}>
         <div className="card auth-card anim-pop">

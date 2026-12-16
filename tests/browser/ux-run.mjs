@@ -53,6 +53,11 @@ try {
   const user = (await db.query("INSERT INTO staff(username,display_name,role) VALUES('sintetis','Staf Uji','superadmin') RETURNING id")).rows[0].id;
   await db.query("INSERT INTO staff_sessions VALUES($1,$2,now()+interval '1 hour')", [createHash("sha256").update(session).digest("hex"), user]);
   const reader = (await db.query("INSERT INTO staff(username,display_name,role) VALUES('pembaca_ux','Pembaca Uji','custom') RETURNING id")).rows[0].id;
+  await db.query(`INSERT INTO operasional_fakta(periode,trayek,metrik,nilai)
+    SELECT periode, 'Uji 1A', metrik, nilai FROM generate_series(date '2025-01-01', date '2025-06-01', interval '1 month') AS periode
+    CROSS JOIN (VALUES ('load_factor',52),('ritase',123),('headway_menit',13),('kecepatan_kmj',22),
+      ('rtt_menit',85),('km_tempuh',3121),('penumpang',8502)) AS sample(metrik,nilai)`);
+  await db.query("INSERT INTO operasional_transaksi VALUES ('2025-06-01','Kartu Uji',8234)");
   const brands = ["Sora Kopi", "Sepeda Nusa", "Pasar Pagi", "Museum Kertas", "Ruang Baca", "Pekan Musik", "Layar Kota"];
   for (const [i, brand] of brands.entries()) {
     const group = (await db.query(`INSERT INTO booking_groups(reference_no,brand_name,company_name,start_date,end_date)

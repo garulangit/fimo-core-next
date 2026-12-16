@@ -12,6 +12,7 @@ routes = [
     "/branding/rekap-bus", "/branding/surat-berakhir?ref=SYN-001", "/claim", "/claim/list", "/claim/master",
     "/claim/kanban", "/claim/new", "/claim/reports", "/claim/verify", "/claim/" + os.environ["UX_CLAIM"],
     "/spm", "/spm/reconciliation", "/spm/penalties", "/spm/rates", "/home", "/", "/search?q=SYN",
+    "/operasional/bus?periode=2025-06", "/operasional/transaksi?periode=2025-06",
     "/notifications", "/agent", "/photo-stamp", "/workspace/applications", "/workspace/drive",
     "/admin/modules", "/admin/users", "/admin/users/" + os.environ["UX_USER"], "/change-password",
     "/branding/alokasi", "/login",
@@ -51,6 +52,14 @@ with sync_playwright() as playwright:
             if route not in ("/login", "/change-password"):
                 expect(page.locator("#main-content")).to_be_visible()
             expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            mist = page.locator(".aurora-mist")
+            expect(mist).to_have_css("pointer-events", "none")
+            expect(mist).to_have_css("animation-name", "none")
+            if target.startswith("/operasional/"):
+                bus = target.endswith("/bus")
+                expect(page.locator("h1")).to_have_text("Operasional Bus" if bus else "Transaksi & Penumpang")
+                expect(page.locator("main")).to_contain_text("Uji 1A" if bus else "Kartu Uji")
+                expect(page.locator("circle title").first).to_have_text("Jan · 52" if bus else "Jun · 8.234")
             page.evaluate("document.fonts.ready")
             if route == "/photo-stamp":
                 expect(page.frame_locator(".stamp-frame").locator("#dropzone")).to_be_visible()
@@ -124,6 +133,13 @@ with sync_playwright() as playwright:
                 assert permission.evaluate("e => new FormData(e.form).has(e.name)") != original
                 page.get_by_role("button", name="Reset pencarian").click()
                 assert permission.is_checked() != original
+            if route == "/workspace/applications":
+                page.emulate_media(reduced_motion="no-preference")
+                expect(mist).to_have_css("animation-name", "none" if width <= 860 else "mist-breathe")
+                page.emulate_media(reduced_motion="reduce", forced_colors="active")
+                expect(mist).to_be_hidden()
+                page.emulate_media(forced_colors="none")
+                expect(mist).to_be_visible()
             if route.startswith("/workspace/"):
                 search = page.locator(".workspace-search input")
                 search.fill("tidak-ada-ux-sintetis")

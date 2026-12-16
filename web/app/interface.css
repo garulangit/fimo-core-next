@@ -15,7 +15,7 @@
   --primary: #006956;
   --primary-hover: #005243;
   --accent: #007772;
-  --glass: rgb(255 255 255 / 74%);
+  --glass: rgb(255 255 255 / 80%);
   --rim: rgb(255 255 255 / 91%);
   --wash: rgb(254 255 255 / 56%);
   --raised: #ffffff;
@@ -37,7 +37,7 @@
   --primary: #62e5bd;
   --primary-hover: #94f1cf;
   --accent: #66dacf;
-  --glass: rgb(25 31 40 / 83%);
+  --glass: rgb(25 31 40 / 89%);
   --rim: rgb(255 255 255 / 12%);
   --wash: rgb(147 182 218 / 10%);
   --raised: #303b47;
@@ -54,32 +54,27 @@ button, input, textarea, select { font-family: inherit; }
   outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
-body .orbs { background: linear-gradient(158deg, var(--wash), transparent 62%), var(--bg); }
-body .orbs::before, body .orbs::after, .orbs i {
-  position: absolute; inset: auto; display: block; content: ""; border-radius: 50%; aspect-ratio: 1;
-  height: auto; opacity: 1; filter: none; animation: none; transform: none;
+/* Aurora Mist: warna memudar ke tepi, tanpa filter blur selayar. */
+.aurora-mist {
+  --jade: rgb(21 176 145 / 13%);
+  --ocean: rgb(63 122 188 / 12%);
+  --teal: rgb(33 167 170 / 8%);
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 51% 65% at 16% 108%, var(--jade), transparent),
+    radial-gradient(ellipse 50% 76% at 103% 54%, var(--ocean), transparent),
+    radial-gradient(ellipse 54% 41% at 36% -12%, var(--teal), transparent),
+    linear-gradient(158deg, var(--wash), transparent 62%);
 }
-body .orbs::before {
-  width: clamp(230px, 27vw, 450px); right: -6vw; top: 35%;
-  background: radial-gradient(circle at 34% 24%, #c7f9ff, #66bbff 35%, #3888fc 69%, #8471ff);
-  box-shadow: inset 8px -6px 20px #fff5, 0 45px 60px -25px #2787fe55;
+[data-theme=dark] .aurora-mist {
+  --jade: rgb(22 181 146 / 15%);
+  --ocean: rgb(55 120 191 / 14%);
+  --teal: rgb(21 154 158 / 9%);
 }
-body .orbs::after {
-  width: clamp(110px, 14vw, 235px); left: -4vw; top: 63%;
-  background: radial-gradient(circle at 33% 19%, #ffdaaa, #ff7955 46%, #fb413b 76%, #f93687);
-  box-shadow: inset 4px -6px 20px #fff4, 0 34px 44px -24px #e846354d;
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .aurora-mist { animation: mist-breathe 24s ease-in-out infinite alternate; }
 }
-.orbs i:first-child {
-  width: clamp(190px, 24vw, 415px); left: 38%; bottom: -12vw;
-  background: radial-gradient(circle, transparent 36%, #079888 37%, #1bdbb1 49%, #7bf3d5 61%, #00ae90 70%);
-  rotate: -22deg; scale: 1 .78;
-}
-.orbs i + i {
-  width: clamp(42px, 5vw, 104px); left: 64%; top: 72%;
-  background: radial-gradient(circle at 35% 17%, #fffbbe, #ffca23 50%, #ff8610);
-  box-shadow: 0 15px 25px -8px #ec8d1147;
-}
-[data-theme=dark] .orbs { filter: brightness(.74); }
+@keyframes mist-breathe { from { opacity: .83; } to { opacity: 1; } }
 body .main h1, body .dash-v2.velora .page-head h1 {
   font-size: clamp(26px, 2.55vw, 36px); line-height: 1.16; font-weight: 730; letter-spacing: -.033em;
 }
@@ -217,9 +212,7 @@ body :is(.notification-popover,.account-dropdown,.gs-dropdown,.dt-colmenu-pop,.t
   .fleet-group .nav-submenu-inner { padding: 2px 0 4px 18px; }
   .shell .main { padding-top: 16px; }
   .shell .app-header-actions { gap: 6px; }
-  body .orbs::before { right: -32vw; }
-  body .orbs::after { left: -16vw; }
-  .orbs i:first-child { bottom: -24vw; }
+  .aurora-mist { opacity: .54; }
   body .modal-card { border-radius: 22px 22px 0 0; }
 }
 @media(max-width: 610px) { .fleet-brand { display: none; } }
@@ -233,7 +226,7 @@ body :is(.notification-popover,.account-dropdown,.gs-dropdown,.dt-colmenu-pop,.t
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  body .orbs { display: none; }
+  .aurora-mist { display: none; }
   :root[data-theme] { --glass: var(--surface); --wash: var(--surface-2); }
 }
 
@@ -292,7 +285,7 @@ body .dash-v2 .velora-dark-card {
   .home-launcher .workspace-description { font-size: 13px; }
 }
 @media print {
-  body .orbs, .shell .sidebar, .shell .app-header, body .agent-fab { display: none; }
+  .aurora-mist, .shell .sidebar, .shell .app-header, body .agent-fab { display: none; }
   .shell .main { padding: 0; }
 }
 

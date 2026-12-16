@@ -61,7 +61,7 @@ function Spark({series,month}:{series:Value[];month:number}){
     <path d={series.map((v,i)=>v===null?'':(i&&series[i-1]!==null?'L':'M')+x(i)+' '+y(v)).join(' ')}
       fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
     {series.map((v,i)=>v!==null&&<circle key={i} cx={x(i)} cy={y(v)} r={i===month-1?4.5:2.2} fill="currentColor">
-      <title>{months[i]} · {fmt(v)}</title></circle>)}
+      <title>{`${months[i]} · ${fmt(v)}`}</title></circle>)}
   </svg>;
 }
 
