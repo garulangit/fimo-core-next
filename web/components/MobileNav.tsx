@@ -28,11 +28,13 @@ export default function MobileNav() {
     document.body.classList.toggle("nav-open", open);
     if (!open) return;
     const menu = document.querySelector<HTMLElement>("#staff-sidebar");
-    menu?.querySelector<HTMLElement>("a, button, summary")?.focus();
+    const visibleItems = () => [...(menu?.querySelectorAll<HTMLElement>("a, button, summary") ?? [])]
+      .filter(el => el.offsetWidth && !el.closest("[inert]"));
+    visibleItems()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Tab" && menu) {
-        const links = [...menu.querySelectorAll<HTMLElement>("a, button, summary")].filter(el => el.offsetWidth && !el.closest("[inert]"));
+        const links = visibleItems();
         const close = document.querySelector<HTMLElement>(".nav-close");
         if (close) links.push(close);
         if (!links.length) return;
@@ -70,7 +72,7 @@ export default function MobileNav() {
   // menjadi jalur utama; gesture ini pelengkap ala aplikasi native.
   useEffect(() => {
     const EDGE = 24; // zona tangkap tepi kiri (px) — sempit agar tidak rebutan gesture back Android
-    const WIDTH = 278; // lebar drawer sesuai CSS
+    let drawerWidth = 1;
     let mode: "open" | "close" | null = null;
     let decided = false;
     let startX = 0;
@@ -100,6 +102,7 @@ export default function MobileNav() {
     const onStart = (e: TouchEvent) => {
       if (document.querySelector("dialog[open]")) return;
       if (!isMobile() || e.touches.length !== 1 || document.querySelector('dialog[open],[aria-modal="true"]')) return;
+      drawerWidth = sidebar()?.offsetWidth || 1;
       const t = e.touches[0];
       startX = t.clientX;
       startY = t.clientY;
@@ -132,8 +135,8 @@ export default function MobileNav() {
       e.preventDefault();
       progress =
         mode === "open"
-          ? Math.min(1, Math.max(0, dx / WIDTH))
-          : Math.min(1, Math.max(0, 1 + dx / WIDTH));
+          ? Math.min(1, Math.max(0, dx / drawerWidth))
+          : Math.min(1, Math.max(0, 1 + dx / drawerWidth));
       paint(progress);
     };
     const onEnd = () => {

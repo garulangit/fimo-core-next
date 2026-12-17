@@ -72,6 +72,129 @@ def check_style(page, style):
     assert ("Urbanist" in page.locator("body").evaluate("b=>getComputedStyle(b).fontFamily")) == (style == "ux2")
 
 
+def check_navigation(page, classic):
+    sidebar = page.locator("#staff-sidebar")
+    tip = page.locator(".nav-hint")
+    mode = "classic" if classic else "ux2"
+    mobile = page.locator(".nav-toggle")
+    toggle = sidebar.locator(".rail-toggle")
+    if classic:
+        expect(toggle).to_have_accessible_name("Ringkas menu")
+        expect(sidebar.locator(".brand-logo")).to_have_css("height", "64px")
+        expect(page.locator(".app-header")).to_have_css("height", "64px")
+        expect(sidebar).to_have_css("transition-duration", "0s")
+        links = sidebar.locator(".classic-nav :is(a,summary,button):visible")
+        def positions():
+            return links.evaluate_all("""items=>items.map(el=>{
+                const {x,width,y}=el.querySelector('svg').getBoundingClientRect()
+                return [x+width/2,y,el.offsetHeight]
+            })""")
+        expanded = positions()
+        assert len(expanded) >= 10 and all(x == 32 and h == 40 for x, y, h in expanded), expanded
+        capture(page, "navigation/classic-open")
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(sidebar).to_have_css("width", "64px")
+        assert positions() == expanded
+        print("PASS NAV classic toggle, alignment and reduced motion", flush=True)
+
+        page.keyboard.press("Tab")
+        expect(tip).to_have_text("Beranda")
+        page.keyboard.press("Escape")
+        expect(tip).to_have_count(0)
+        sidebar.locator('a[href="/branding/bookings"]').hover()
+        expect(tip).to_have_text("Branding TransJogja · Branding")
+        expect(tip).to_be_in_viewport()
+        capture(page, "navigation/classic-compact")
+        page.reload()
+        expect(sidebar).to_have_css("width", "64px")
+        expect(toggle).to_have_accessible_name("Perluas menu")
+        print("PASS NAV classic hints, Escape and device persistence", flush=True)
+    else:
+        expect(toggle).to_have_count(0)
+        dock = sidebar.locator(".fleet-dock")
+        dock.get_by_role("link", name="Application Hub").hover()
+        expect(tip).to_have_text("Application Hub")
+        capture(page, "navigation/ux2-dock")
+        page.mouse.move(0, 0)
+        expect(tip).to_have_count(0)
+        page.set_viewport_size({"width": 960, "height": 360})
+        dock.get_by_role("link", name="Work Drive").hover()
+        expect(tip).to_be_in_viewport()
+        print("PASS NAV dock labels and short desktop", flush=True)
+        for width in [861, 900, 1024, 1280]:
+            page.set_viewport_size({"width": width, "height": 740})
+            for button in sidebar.locator(".fleet-tabs .nav-group-toggle").all():
+                button.click()
+                panel = sidebar.locator(".nav-submenu.is-open")
+                expect(panel).to_be_visible()
+                assert panel.evaluate("""el=>{const r=el.getBoundingClientRect()
+                    return r.left>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 }"""), (width, button.inner_text())
+                page.keyboard.press("Escape")
+                expect(button).to_be_focused()
+        print("PASS NAV wrapped menus at four laptop widths", flush=True)
+
+    for width in [320, 390, 768]:
+        page.set_viewport_size({"width": width, "height": 568 if width == 320 else 844})
+        mobile.click()
+        expect(toggle).to_be_hidden()
+        expect(sidebar).to_be_visible()
+        expect(sidebar.locator('a[href="/home"]').first).to_be_focused()
+        close = page.locator(".nav-close")
+        expect(close).to_have_css("width", "44px")
+        page.keyboard.press("Shift+Tab")
+        expect(close).to_be_focused()
+        page.keyboard.press("Tab")
+        if not classic:
+            sidebar.get_by_role("button", name="Branding TransJogja").click()
+        expect(sidebar.locator('a[href="/branding/bookings"]')).to_be_visible()
+        assert sidebar.locator("a:visible,summary:visible,button:visible").evaluate_all("""items=>
+            items.filter(el=>!el.closest('[inert]')).every(el=>el.offsetHeight>=44)""")
+        assert sidebar.evaluate("el=>el.scrollWidth<=el.clientWidth")
+        if width == 390:
+            capture(page, "navigation/" + mode + "-mobile")
+        if sidebar.locator("#links-settings[inert], details:not([open]):has(.appearance-trigger)").count():
+            sidebar.get_by_text("Pengaturan", exact=True).click()
+        sidebar.locator(".appearance-trigger").click()
+        expect(page.get_by_role("dialog", name="Tampilan FIMO")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(mobile).to_be_focused()
+    page.set_viewport_size({"width": 1440, "height": 900})
+    if classic:
+        expect(sidebar).to_have_css("width", "64px")
+        toggle.click()
+        expect(sidebar).to_have_css("width", "270px")
+        draft = page.locator('input[name="lambung"]')
+        draft.fill("9988")
+        page.emulate_media(reduced_motion="no-preference")
+        # Ukur animasi CSS pada waktu yang sama meski mesin tes sedang sibuk.
+        widths = sidebar.evaluate("""el => {
+            const width = () => el.getBoundingClientRect().width
+            const start = width()
+            el.querySelector('button.rail-toggle').click()
+            return new Promise(resolve => requestAnimationFrame(() => {
+                const end = width()
+                const anim = el.getAnimations().find(a => a.transitionProperty === 'width')
+                if (!anim) return resolve([start,end,end])
+                anim.pause()
+                anim.currentTime = 16
+                const first = width()
+                anim.finish()
+                resolve([start,first,width()])
+            }))
+        }""")
+        start, first, end = widths
+        assert start == 270 and end == 64 and (start-first)/(start-end) >= .20, widths
+        expect(draft).to_have_value("9988")
+        toggle.click()
+        expect(sidebar).to_have_css("width", "270px")
+        expect(draft).to_have_value("9988")
+        draft.fill("")
+        page.emulate_media(reduced_motion="reduce")
+        print("PASS NAV animation and filter draft", flush=True)
+    print(f"PASS NAV {mode} mobile 320, 390, 768, focus and resize", flush=True)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
     page = device(1440, 900, "dark")
@@ -137,6 +260,9 @@ with sync_playwright() as pw:
     select(dialog, "Klasik")
     save(dialog)
     expect(page.locator('aside a[href="/admin/users"]')).to_have_count(0)
+    page.locator(".rail-toggle").click()
+    expect(page.locator('aside a[href="/admin/users"],aside a[href="/claim"]')).to_have_count(0)
+    expect(page.locator('aside a[href="/branding/documents"]')).to_have_count(1)
     print("PASS nonadmin preferences", flush=True)
     page.context.close()
     assert not errors, errors
@@ -187,6 +313,7 @@ with sync_playwright() as pw:
     print("PASS classic reports and client navigation", flush=True)
 
     visit(page, "/branding/bookings")
+    check_navigation(page, classic=True)
     expect(page.locator('input[name="lambung"]')).to_be_visible()
     table = page.locator(".branding-transaction-table")
     table.locator(".row-clickable button[aria-expanded]").first.click()
@@ -205,6 +332,10 @@ with sync_playwright() as pw:
     dialog.get_by_text("Batal").click()
     page.context.close()
     print("PASS branding editor survives view changes", flush=True)
+    page = device(1440, 900, "dark")
+    visit(page, "/branding/bookings")
+    check_navigation(page, classic=False)
+    page.context.close()
 
     page = device(320, 568)
     visit(page, "/home")

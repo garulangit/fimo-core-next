@@ -14,6 +14,8 @@ import GlobalSearch from '@/components/GlobalSearch';
 import AccountMenu from '@/components/AccountMenu';
 import AppFooter from '@/components/AppFooter';
 import ToastStack from '@/components/ToastStack';
+import { cookies } from 'next/headers';
+import StaffSidebar from './StaffSidebar';
 import NavLinks from '@/components/NavLinks';
 import BottomNav from '@/components/BottomNav';
 import NotificationCenter from '@/components/NotificationCenter';
@@ -36,10 +38,10 @@ async function StaffShell({children}:{children:React.ReactNode}) {
     <Splash/><Suspense fallback={null}><NavProgress/></Suspense>
     <a className="skip-main" href="#main-content">Lewati navigasi</a>
     <div className="shell">
-      <aside className="sidebar" id="staff-sidebar" aria-label="Menu staf"><div className="brand brand-logo"><div style={{width:148}}><LogoFull/></div>
-        <div className="oms" style={{fontSize:15,marginTop:2}}>FIMO<span className="grad-text">.</span></div></div>
+      <StaffSidebar initialCompact={(await cookies()).get("fimo-nav-compact")?.value === "1"}
+        brand={<><strong>FIMO<span className="grad-text">.</span></strong><LogoFull/></>}>
         <NavLinks {...navigation} permissions={staff.permissions}/>
-      </aside>
+      </StaffSidebar>
       <div className="main-col">
       <header className="app-header"><MobileNav/>
         <div className="app-header-title">Fleet Integrated Management &amp; Operations<span>Trans Jogja</span></div>

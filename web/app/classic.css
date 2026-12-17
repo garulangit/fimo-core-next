@@ -10,14 +10,6 @@
   --ease: ease-out;
   --shadow-lift: 0 8px 24px #0002;
 }
-.classic-nav .nav-group-toggle { cursor: pointer; list-style: none; }
-.classic-nav .nav-group-toggle::-webkit-details-marker { display:none; }
-.classic-nav .nav-group-toggle svg:last-child { margin-left:auto; }
-.classic-group[open] > summary svg:last-child { transform: rotate(180deg); }
-.classic-group .classic-group { margin-left: 14px; }
-.classic-group .classic-group .nav-group-toggle { padding-left: 10px; }
-.classic-nav .nav-item { white-space: normal; text-align:left; }
-
 :where(html:has(.aurora-mist[data-style=classic])) {
   .fleet-brand, .home-launcher .tile-arrow, .global-search :is(svg,kbd) { display:none; }
   .gs-dropdown { background: var(--surface-solid); }
@@ -50,7 +42,6 @@
   .agent-fab[data-docked=true] { right: 18px; }
   @media (max-width: 860px) {
     .agent-fab[data-docked=true] { bottom: calc(80px + env(safe-area-inset-bottom)); }
-    .classic-nav :is(.nav-item,.nav-group-toggle) { min-height: 44px; }
     .app-header { backdrop-filter:none; background:var(--surface-solid); }
     .app-header .global-search input { padding-inline: 10px; }
     .main .campaign-kpis > div { flex-direction:column; gap:2px; }

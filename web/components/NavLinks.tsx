@@ -3,9 +3,9 @@
 import { useAppearance } from "./Appearance";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  AppWindow, Bot, House, Bus, CalendarRange, Camera, ChevronDown, ClipboardList, Columns3, FileCheck2, FilePlus2, Files,
+  AppWindow, Bot, House, Bus, CalendarRange, Camera, ChevronDown, ChevronRight, ChartNoAxesCombined, ClipboardList, Columns3, FileCheck2, FilePlus2, Files,
   Palette, Gauge, LayoutDashboard, ListChecks, Settings2, Tags, Users, Wallet, FolderOpen,
 } from "lucide-react";
 
@@ -75,7 +75,7 @@ export const LAPORAN_SUBS: SubItem[] = [
 const MODULE_ICONS: Record<string, typeof Bus> = {
   branding: Bus,
   claim: ClipboardList,
-  operasional: Gauge,
+  operasional: ChartNoAxesCombined,
   spm: Gauge,
   photo_stamp: Camera,
   agent: Bot,
@@ -158,7 +158,37 @@ export default function NavLinks({ modules, permissions, moduleAccess, featureAc
     s.anyPermission.some(p => permissions.includes(p)) && (!s.feature || featureAccess[s.feature] !== false));
   groups.push({ code: "settings", label: "Pengaturan", icon: Settings2, items: settings });
 
-  useEffect(() => { setOpen(null); }, [path]);
+  // Data Bus juga ada di Pengaturan. Penanda halaman aktif cukup di grup Branding.
+  const selectedLink = (href: string, group?: string) =>
+    active(href) && !(group === "settings" && href === "/branding/buses");
+  const currentGroup = ({ code, items }: Group) =>
+    items.some(s => selectedLink(s.href, code))
+    || (code === "claim" && /^\/claim\/[\da-f-]{36}$/i.test(path));
+
+  useEffect(() => { setOpen(null); }, [path, classic]);
+
+  // Saat baris tab membungkus di laptop kecil, menu tetap berada di dalam layar.
+  useLayoutEffect(() => {
+    const panel = nav.current?.querySelector<HTMLElement>(".nav-submenu.is-open");
+    if (!panel || !open) return;
+    const position = () => {
+      panel.style.removeProperty("--menu-offset");
+      panel.style.removeProperty("--menu-room");
+      if (!matchMedia("(min-width:861px)").matches) return;
+      const trigger = panel.parentElement!.getBoundingClientRect();
+      const gap = 12;
+      const x = Math.max(gap, Math.min(trigger.left, document.documentElement.clientWidth - panel.offsetWidth - gap));
+      panel.style.setProperty("--menu-offset", (x - trigger.left) + "px");
+      panel.style.setProperty("--menu-room", Math.max(156, innerHeight - trigger.bottom - 22) + "px");
+    };
+    position();
+    window.addEventListener("resize", position);
+    return () => {
+      window.removeEventListener("resize", position);
+      panel.style.removeProperty("--menu-offset");
+      panel.style.removeProperty("--menu-room");
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: Event) => {
@@ -172,39 +202,48 @@ export default function NavLinks({ modules, permissions, moduleAccess, featureAc
     };
   }, [open]);
 
-  const link = ({ href, label, icon: Icon }: Destination, sub = false) => (
-    <Link key={href} href={href} className={`nav-item${sub ? " sub" : ""}${active(href) ? " active" : ""}`}
-      aria-current={active(href) ? "page" : undefined} onClick={() => setOpen(null)}>
-      <Icon size={17} aria-hidden />{label}
-    </Link>
-  );
+  const link = ({ href, label, icon: Icon }: Destination, parent?: Pick<Group, "code" | "label">) => {
+    const selected = selectedLink(href, parent?.code);
+    return <Link key={href} href={href} className={`nav-item${parent ? " sub" : ""}${selected ? " active" : ""}`}
+      data-nav-hint={classic ? (parent ? parent.label + " · " + label : label) : undefined}
+      aria-current={selected ? "page" : undefined} onClick={() => setOpen(null)}>
+      <Icon size={17} aria-hidden /><span className="nav-text">{label}</span>
+    </Link>;
+  };
   const appearanceButton = <button type="button" className="nav-item sub appearance-trigger"
-    aria-haspopup="dialog" data-appearance="" onClick={() => {
+    aria-haspopup="dialog" data-appearance="" data-nav-hint={classic ? "Tampilan" : undefined} onClick={() => {
       if (!classic) nav.current?.querySelector<HTMLButtonElement>('[aria-controls="links-settings"]')?.focus();
       setOpen(null);
       openSettings();
     }}>
-    <Palette size={17} aria-hidden/>Tampilan
+    <Palette size={17} aria-hidden/><span className="nav-text">Tampilan</span>
   </button>;
 
   if (classic) {
     const main = shortcuts.filter(s => s.href === "/" || s.href === "/home");
     const others = shortcuts.filter(s => !main.includes(s));
     const report = (s: Destination) => LAPORAN_SUBS.some(item => item.href === s.href);
-    const accordion = ({code, label, icon: Icon, items}: Group) => {
+    const heading = (label: string, Icon: typeof Bus) =>
+      <summary className="nav-group-toggle" data-nav-hint={label}>
+        <Icon size={18} aria-hidden/><span className="nav-text">{label}</span>
+        <ChevronRight className="group-arrow" size={16} aria-hidden/>
+      </summary>;
+    const accordion = (group: Group) => {
+      const { code, label, icon, items } = group;
       const reports = items.filter(report);
-      return <details key={code} className="classic-group" open={code !== "settings" || items.some(s => active(s.href))}>
-        <summary className="nav-group-toggle"><Icon size={16} aria-hidden/>{label}<ChevronDown size={14} aria-hidden/></summary>
+      const current = currentGroup(group);
+      return <details key={code} className="classic-group" open={current} data-current={current}>
+        {heading(label, icon)}
         {code === "settings" && appearanceButton}
-        {items.filter(s => !report(s)).map(s => link(s, true))}
+        {items.filter(s => !report(s)).map(s => link(s, group))}
         {reports.length > 0 && <details className="classic-group" open={reports.some(s => active(s.href))}>
-          <summary className="nav-group-toggle"><FileCheck2 size={16} aria-hidden/>Laporan<ChevronDown size={14} aria-hidden/></summary>
-          {reports.map(s => link(s, true))}
+          {heading("Laporan", FileCheck2)}
+          {reports.map(s => link(s, { code, label: "Laporan" }))}
         </details>}
       </details>;
     };
     const modules = groups.filter(g => g.code !== "settings" && g.code !== "workspace");
-    return <nav aria-label="Navigasi utama" className="classic-nav">
+    return <nav aria-label="Navigasi utama" id="classic-links" className="classic-nav">
       {main.map(s => link(s))}
       {!!workspace.length && <div className="nav-label">Workspace</div>}
       {workspace.map(s => link(s))}
@@ -223,29 +262,31 @@ export default function NavLinks({ modules, permissions, moduleAccess, featureAc
         nav.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
         setOpen(null);
       }}>
+      {!!shortcuts.length && <div className="nav-label mobile-section">Akses cepat</div>}
       {shortcuts.map(s => link(s))}
-      {groups.map(({code, label, icon: Icon, items}) => {
+      <div className="nav-label mobile-section">Menu</div>
+      {groups.map(group => {
+        const { code, label, icon: Icon, items } = group;
         const expanded = open === code;
-        const current = items.some(s => active(s.href) && !(code === "settings" && s.href === "/branding/buses"))
-          || (code === "claim" && /^\/claim\/[\da-f-]{36}$/i.test(path));
+        const current = currentGroup(group);
         return <div key={code} className="fleet-group">
           <button type="button" className={`nav-group-toggle${current ? " active" : ""}`}
             aria-expanded={expanded} aria-controls={`links-${code}`}
             onClick={() => setOpen(expanded ? null : code)}>
-            <Icon size={17} aria-hidden />{label}
+            <Icon size={17} aria-hidden /><span className="nav-text">{label}</span>
             <ChevronDown size={14} className={expanded ? "chev open" : "chev"} aria-hidden />
           </button>
           <div id={`links-${code}`} className={`nav-submenu${expanded ? " is-open" : ""}`}
             aria-hidden={!expanded} inert={!expanded}>
-            <div className="nav-submenu-inner">{code === "settings" && appearanceButton}{items.map(s => link(s, true))}</div>
+            <div className="nav-submenu-inner">{code === "settings" && appearanceButton}{items.map(s => link(s, group))}</div>
           </div>
         </div>;
       })}
     </nav>
     {dock.length > 0 && <nav className="fleet-dock" aria-label="Akses cepat">
       {dock.map(({ href, label, icon: Icon }) =>
-        <Link key={href} href={href} aria-label={label} aria-current={active(href) ? "page" : undefined}>
-          <Icon size={20} aria-hidden /><span aria-hidden>{label}</span>
+        <Link key={href} href={href} aria-label={label} data-nav-hint={label} aria-current={active(href) ? "page" : undefined}>
+          <Icon size={20} aria-hidden />
         </Link>)}
     </nav>}
   </>;

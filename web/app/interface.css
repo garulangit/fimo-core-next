@@ -179,31 +179,31 @@ body form[aria-busy=true] :is(button[type=submit],button:not([type])) { cursor: 
     .fleet-tabs .nav-group-toggle > svg:first-child, .fleet-tabs > a svg { display: none; }
     .fleet-group { position: relative; }
     .fleet-group .nav-submenu {
-      display: none; position: absolute; left: 0; top: calc(100% + 10px); width: 252px;
+      display: none; position: absolute; left: var(--menu-offset, 0); top: calc(100% + 10px); width: 268px; z-index: 2;
       background: var(--surface-solid); padding: 8px; border-radius: 20px;
-      box-shadow: var(--shadow-lift), var(--shine); max-height: min(68dvh, 530px); overflow: auto;
+      box-shadow: var(--shadow-lift), var(--shine); max-height: min(var(--menu-room, 68dvh), 530px); overflow: auto; overscroll-behavior: contain;
     }
-    .fleet-group:nth-last-child(-n + 2):nth-child(n + 4) .nav-submenu { left: auto; right: 0; }
     .fleet-group .nav-submenu.is-open { display: block; animation: reveal .24s var(--ease); }
     .fleet-group .nav-submenu-inner { padding: 0; }
     .fleet-tabs .nav-item:not(.sub), .fleet-tabs .nav-group-toggle { min-height: 39px; padding-inline: clamp(10px,1.2vw,19px); }
     .fleet-tabs :is(.nav-item,.nav-group-toggle):not(.active):is(:hover,[aria-expanded=true]) { background: var(--surface-2); }
     .fleet-dock {
+      --dock-size: 44px;
       display: flex; position: fixed; left: max(14px, var(--inset) - 10px); top: 50%; transform: translateY(-50%);
-      padding: 7px; flex-direction: column; gap: 5px; border-radius: 30px; background: var(--glass);
+      padding: 7px; flex-direction: column; border-radius: 30px; background: var(--glass);
       border: 1px solid var(--rim); backdrop-filter: blur(22px); box-shadow: var(--shine),var(--shadow);
     }
     .fleet-dock a {
-      position: relative; width: 44px; height: 44px; display: grid; place-items: center;
-      transition: background .22s; color: var(--text); border-radius: 50%;
+      position: relative; width: var(--dock-size); height: var(--dock-size); display: grid; place-items: center;
+      transition: background-color .15s, color .15s; color: var(--text); border-radius: 50%;
     }
-    .fleet-dock a:not([aria-current]):hover { background: var(--raised); box-shadow: var(--shadow); }
-    .fleet-dock span {
-      position: absolute; left: calc(100% + 18px); opacity: 0; pointer-events: none; background: var(--text);
-      color: var(--surface); padding: 7px 13px; border-radius: 24px; font-size: 13px; font-weight: 650;
-      white-space: nowrap; transform: translateX(-5px); transition: opacity .2s, transform .24s var(--ease);
+    .fleet-dock a svg { stroke-width: 1.7; }
+    .fleet-dock a:not([aria-current]):is(:hover,:focus-visible) { background: var(--raised); color: var(--primary); }
+    .fleet-dock a[aria-current] { box-shadow: 0 3px 9px color-mix(in srgb,var(--primary) 21%,transparent); }
+    .fleet-dock a[href="/"] + a, .fleet-dock a[href="/home"] + a:not([href="/"]) { margin-top: 13px; }
+    .fleet-dock a[href="/"] + a::before, .fleet-dock a[href="/home"] + a:not([href="/"])::before {
+      content: ""; position: absolute; inset: -7px 9px auto; height: 1px; background: var(--border);
     }
-    .fleet-dock a:is(:hover,:focus-visible) span { opacity: 1; transform: none; }
     .app-header .global-search input:focus { width: min(350px,36vw); padding-right: 14px; }
   }
   @media (min-width: 861px) and (max-height: 460px) {
@@ -216,9 +216,6 @@ body form[aria-busy=true] :is(button[type=submit],button:not([type])) { cursor: 
     .app-header .global-search input { width: 100%; padding-inline: 37px 8px; }
     .global-search kbd { display: none; }
     .app-header .account-btn { padding: 4px; }
-    .shell .sidebar { padding-top: calc(18px + env(safe-area-inset-top)); height: 100dvh; }
-    .fleet-tabs > * { margin-bottom: 4px; }
-    .fleet-group .nav-submenu-inner { padding: 2px 0 4px 18px; }
     .shell .main { padding-top: 16px; }
     .shell .app-header-actions { gap: 6px; }
     .aurora-mist { opacity: .54; }

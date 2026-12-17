@@ -7,6 +7,7 @@ import { ColorModeProvider } from "@/components/ColorMode";
 import "./globals.css";
 import "./interface.css";
 import "./classic.css";
+import "./navigation.css";
 
 export const metadata: Metadata = {
   title: "FIMO — Trans Jogja",
