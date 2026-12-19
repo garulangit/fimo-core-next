@@ -5,7 +5,7 @@ import { authorize, type RequestContext } from './access';
 import { db } from './db';
 
 const appearance = z.object({
-  style: z.enum(['classic', 'ux2']),
+  style: z.enum(['classic', 'ux2', 'aurora']),
   background: z.enum(['mist', 'plain']),
 }).strict();
 
