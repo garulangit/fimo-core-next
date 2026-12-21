@@ -8,7 +8,7 @@ import DialogLayer from "./DialogLayer";
 import { showToast } from "./ToastStack";
 import s from "./Appearance.module.css";
 
-export type Appearance = { style: "classic" | "ux2"; background: "mist" | "plain" };
+export type Appearance = { style: "classic" | "ux2" | "aurora"; background: "mist" | "plain" };
 type Draft = Appearance & { mode: ColorMode };
 const defaults: Draft = { style: "ux2", background: "mist", mode: "light" };
 const modes = [
@@ -115,12 +115,12 @@ function AppearancePanel({ draft, change, cancel, saving, save }: {
         <fieldset disabled={saving}>
           <legend>Gaya antarmuka</legend>
           <div className={s.pair}>
-            {(["classic","ux2"] as const).map(style =>
+            {(["classic","ux2","aurora"] as const).map(style =>
               <label className={s.choice} key={style}>
                 <input type="radio" name="ui-style" checked={draft.style === style}
                   onChange={() => change({ ...draft, style })}/>
                 <Miniature classic={style === "classic"}/>
-                <span>{style === "classic" ? "Klasik" : "UX 2"}</span>
+                <span>{style === "classic" ? "Klasik" : style === "ux2" ? "UX 2" : "Aurora"}</span>
                 <Check className={s.check} aria-hidden="true"/>
               </label>)}
           </div>
