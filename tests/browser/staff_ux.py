@@ -15,6 +15,27 @@ def visit(page, path):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
 
 
+def check_spm_warning(page, selector):
+    """Warning text needs 4.5:1 against its own opaque background, including on glass cards."""
+    target = page.locator(selector).first
+    expect(target).to_be_visible()
+    colors = target.evaluate("""el => {
+        const style = getComputedStyle(el);
+        return [style.color, style.backgroundColor, ...Array.from(el.querySelectorAll('b,span,svg'), n => getComputedStyle(n).color)];
+    }""")
+
+    def luminance(rgb):
+        assert rgb.startswith("rgb("), rgb
+        channels = [int(n) / 255 for n in rgb[4:-1].split(",")]
+        linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+        return sum(a * b for a, b in zip(linear, [0.2126, 0.7152, 0.0722]))
+
+    background = luminance(colors[1])
+    for color in [colors[0], *colors[2:]]:
+        low, high = sorted([luminance(color), background])
+        assert (high + 0.05) / (low + 0.05) >= 4.5, (selector, colors)
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
     context = browser.new_context(viewport={"width": 320, "height": 740}, reduced_motion="reduce")
@@ -74,12 +95,21 @@ with sync_playwright() as playwright:
     visit(page, "/branding")
     visit(page, "/claim/reports")
     visit(page, "/spm")
+    check_spm_warning(page, ".spm-demo .spm-banner")
+    toggle = page.get_by_role("button", name="Ganti tema terang / gelap")
+    toggle.click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    check_spm_warning(page, ".spm-demo .spm-banner")
+    toggle.click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
     page.locator(".spm-filters input").fill("203")
     expect(page.locator(".spm-demo").get_by_role("alert")).to_contain_text("Masukkan tahun")
     expect(page.locator(".spm-kpis")).to_have_count(0)
     page.get_by_role("button", name="Reset filter").click()
     expect(page.locator(".spm-kpis")).to_be_visible()
     visit(page, "/spm/rates")
+    check_spm_warning(page, ".spm-banner")
+    check_spm_warning(page, ".rate-table .pill-warn")
     page.set_viewport_size({"width": 900, "height": 900})
     visit(page, "/spm/rates")
     visit(page, "/branding")

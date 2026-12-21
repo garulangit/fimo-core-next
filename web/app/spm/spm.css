@@ -1,19 +1,43 @@
-.spm-source-upload .spm-banner.warn,
-.spm-panel .spm-banner.warn,
-.spm-panel .tag:not(.on),
-.spm-import-category .tag:not(.on) {
-  color:#733a04 !important;
-  background:#fff2cc !important;
-  border:1px solid #d4a451 !important;
-  font-weight:600;
+/* Keep SPM warnings readable even over translucent cards or a changing theme. */
+.main :is(.spm-banner, .spm-note, .spm-panel .tag:not(.on), .spm-panel .pill-warn, .rate-table .pill-warn) {
+  color: #613306;
+  background: #fff2cc;
+  border: 1px solid #c89535;
+  font-weight: 600;
 }
-html[data-theme=dark] :is(.spm-panel,.spm-source-upload,.spm-import-category) :is(.spm-banner.warn,.tag:not(.on)) {
-  color:#ffe099 !important;
-  background:#422c0f !important;
-  border-color:#ad8038 !important;
+html[data-theme=dark] .main :is(.spm-banner, .spm-note, .spm-panel .tag:not(.on), .spm-panel .pill-warn, .rate-table .pill-warn) {
+  color: #ffe099;
+  background: #422c0f;
+  border-color: #ad8038;
 }
-.spm-source-upload .spm-banner.warn {display:grid;gap:5px;line-height:1.5;font-size:13px}
-.spm-import-category .tag {font-size:12px;white-space:normal}
+.main .spm-banner {font-size:14px;line-height:1.5}
+.main .spm-banner :is(b,span,svg) {color:inherit}
+.main .spm-banner b {font-weight:800}
+.main .spm-demo .spm-banner {flex-wrap:nowrap}
+.main .spm-demo .spm-banner svg {margin-top:2px}
+.main .spm-source-upload .spm-banner.warn {display:grid;gap:5px;font-size:13px}
+.main .spm-import-category .tag {font-size:12px;white-space:normal}
+.main .spm-panel .pill-info {color:#075951;background:#dbf4ef}
+html[data-theme=dark] .main .spm-panel .pill-info {color:#99f6e4;background:#113d39}
+.main :is(.spm-panel,.spm-demo,.spm-work,.spm-filters) :is(input,textarea)::placeholder {
+  opacity:1;
+  color:var(--muted);
+}
+/* Switch text and surface together when loading finishes or a control becomes available. */
+.main :is(.spm-panel,.spm-work,.spm-demo) :is(.btn,.dt-page-link) {
+  transition-property:box-shadow,transform;
+}
+.main :is(.spm-panel,.spm-work,.spm-demo) :is(.btn,.dt-page-link):disabled {
+  opacity:1;
+  color:#475569;
+  background:#e2e8f0;
+  border-color:#b8c3d1;
+}
+html[data-theme=dark] .main :is(.spm-panel,.spm-work,.spm-demo) :is(.btn,.dt-page-link):disabled {
+  color:#cbd5e1;
+  background:#303d4c;
+  border-color:#536279;
+}
 .spm-work {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .spm-work .spm-panel,.spm-plots .spm-panel {min-width:0}
 .spm-work .spm-filters,.spm-months,.spm-tabs {display:flex;gap:10px;flex-wrap:wrap;align-items:center}

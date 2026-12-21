@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import {useColors} from '@/components/ColorMode';
 import {Chart,timeline} from './Chart';
 import {OPERATORS} from './spm-data';
 import {sum,rupiah,type Fine} from './Penalties';
@@ -14,6 +15,7 @@ const value=(rows:Fine[])=>Number(sum(rows))/100;
 export function SpmCharts({fines,year,month,operator,code,onMonth,onCode}:{
  fines:Fine[];year:string;month:string;operator:string;code:string;onMonth:(s:string)=>void;onCode:(s:string)=>void
 }){
+ const {dark}=useColors();
  const [final,showFinal]=useState(false);
  const annual=fines.filter(f=>f.date.startsWith(year)&&(!final||f.docStatus==='Finalized')&&
   (operator==='Semua operator'||f.operator===operator)&&(code==='Semua pelanggaran'||f.code===code));
@@ -47,7 +49,7 @@ export function SpmCharts({fines,year,month,operator,code,onMonth,onCode}:{
    </section>
    <section className="card spm-panel"><h2>Komposisi nilai denda · {year}</h2>
     {codes.length?<><Chart title="Porsi denda tahunan" option={{series:[{type:'pie',center:['50%','43%'],radius:['40%','68%'],
-     label:{formatter:'{d}%'},avoidLabelOverlap:true,data:codes.map(c=>({name:name(c),itemStyle:{color:color(c)},value:value(annual.filter(f=>f.code===c))}))}]}}
+     label:{formatter:'{d}%',color:dark?'#e2e8f0':'#334155',fontWeight:600},avoidLabelOverlap:true,data:codes.map(c=>({name:name(c),itemStyle:{color:color(c)},value:value(annual.filter(f=>f.code===c))}))}]}}
      select={p=>onCode(codes[p.dataIndex])}/>
      {codes.map(c=><button type="button" className="spm-rank" key={c} onClick={()=>onCode(c===code?'Semua pelanggaran':c)}>
       <span>{c} · {name(c)}</span><b>{rupiah(sum(annual.filter(f=>f.code===c)))}</b></button>)}</>:<p>Belum ada denda untuk filter ini.</p>}
