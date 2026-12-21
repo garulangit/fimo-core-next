@@ -12,7 +12,8 @@ import { SpmStatusBadge } from "@/components/datatable/StatusBadge";
 
 const money = (n: string|number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n as number);
 
-interface PenaltyLite { findingId: string; docStatus: string }
+import type {Fine as PenaltyLite} from './Penalties';
+import {SpmCharts} from './SpmCharts';
 
 export default function SpmPrototype() {
   const [findings, setFindings] = useState<SpmFinding[]>([]);
@@ -107,21 +108,12 @@ export default function SpmPrototype() {
         return cmp * tSort.dir;
       })
     : rows;
-  const approved = rows.filter((r) => r.eligible);
-  const byRate = rates.filter((r) => r.jenis_data === "OPERASIONAL").map((rate) => ({ rate, count: approved.filter((r) => r.type === rate.kode_pelanggaran).length })).filter((x) => x.count);
-  const annual=(totals?.annual??[]).map(r=>({...r,label:new Date(2000,r.month-1,1).toLocaleDateString("id-ID",{month:"short"})}));
-  const total=totals?.total??"0";
-  const finalizedIds = new Set(penalties.filter((p) => p.docStatus === "Finalized").map((p) => p.findingId));
-  const doneCount = rows.filter((r) => finalizedIds.has(r.id)).length;
+  const finalizedIds = new Set(penalties.filter(p=>p.docStatus==='Finalized').map(p=>p.findingId));
   const kpis: [string, string | number, ReactNode][] = [
-    [`Total Denda ${new Date(Number(period), Number(month) - 1, 1).toLocaleDateString("id-ID", { month: "long" })}`, money(total), <CircleDollarSign key="i" />],
-    [`Total Denda hingga ${month}/${period}`, money(totals?.ytd??"0"), <CircleDollarSign key="i" />],
-    ["Total Pelanggaran", rows.length, <AlertTriangle key="i" />],
-    ["Total Denda PT AMI", money(totals?.operators["PT AMI"]?.total??"0"), <CircleDollarSign key="i" />],
-    ["Total Denda PT JTT", money(totals?.operators["PT JTT"]?.total??"0"), <CircleDollarSign key="i" />],
-    ["Total Denda Vendor Outsourcing SDM", money(totals?.operators["Vendor Outsourcing SDM"]?.total??"0"), <CircleDollarSign key="i" />],
-    ["Dokumen Menunggu Proses", rows.filter((r) => r.status !== "Disetujui").length, <FileClock key="i" />],
-    ["Dokumen Selesai", doneCount, <FileCheck2 key="i" />],
+    ['Potensi bulan ini · tarif master',money(totals?.total??'0'),<CircleDollarSign key="i"/>],
+    ['Temuan bulan ini',rows.length,<AlertTriangle key="i"/>],
+    ['Perlu pemeriksaan',rows.filter(r=>r.queue==='review').length,<FileClock key="i"/>],
+    ['Denda final',rows.filter(r=>finalizedIds.has(r.id)).length,<FileCheck2 key="i"/>]
   ];
   const categories = [...new Set(findings.map((r) => r.type))];
   const anyUnverified = rates.some((r) => r.status_data !== "TERVERIFIKASI");
@@ -138,9 +130,7 @@ export default function SpmPrototype() {
         </div>
       ) : source === "loading" || !totals ? <p role="status">Memuat data SPM…</p> : <>
     <section className="spm-kpis">{kpis.map(([label, value, icon]) => <article className="card spm-kpi" key={label}><span>{icon}</span><small>{label}</small><strong>{value}</strong></article>)}</section>
-    <section className="spm-dashboard-grid"><article className="card spm-panel"><h2>Tren Denda Bulanan</h2><p className="muted">Total temuan Disetujui memakai tarif master saat ini per satu unit pengenaan.</p><div className="spm-bars" role="img" aria-label="Grafik tren denda bulanan">{annual.map((x) => <div className="spm-bar-col" key={x.label} title={`${x.label}: ${money(x.total)} · ${x.count} pelanggaran`}><strong>{x.height?new Intl.NumberFormat("id-ID",{notation:"compact"}).format(x.total as unknown as number):"—"}</strong><div className="spm-bar" style={{ height: `${Math.max(4, x.height)}%` }} /><small>{x.label}</small></div>)}</div></article>
-      <article className="card spm-panel"><h2>Distribusi Kategori <span className="tag">berdasarkan nominal</span></h2>{byRate.length ? <div className="spm-category-list">{byRate.map(({ rate, count }) => <div key={rate.kode_pelanggaran}><span><i />{rate.kode_pelanggaran} · {rate.deskripsi_pelanggaran}</span><b>{money(totals?.categories[rate.kode_pelanggaran]??"0")}</b></div>)}</div> : <p className="muted">Belum ada temuan Disetujui untuk filter ini.</p>}<div className="spm-dashboard-total">Total estimasi · {money(total)}</div></article></section>
-    <section className="spm-dashboard-grid"><article className="card spm-panel"><h2>Perbandingan Operator</h2>{["PT AMI", "PT JTT", "Vendor Outsourcing SDM", "Belum terklasifikasi"].map((name) => { const op=totals?.operators[name]; return <div className="spm-operator-row" key={name}><span>{name}</span><div><i style={{ width: `${op?Math.max(2,op.width):0}%` }} /></div><b>{money(op?.total??"0")}</b></div>; })}</article><article className="card spm-panel"><h2>Status Dokumen</h2>{[["Menunggu Rekonsiliasi", rows.filter((r) => ["Pending Review", "Unmatched"].includes(r.status)).length], ["Menunggu Verifikasi", rows.filter((r) => ["Matched", "Requires Clarification"].includes(r.status)).length], ["Klarifikasi Diajukan", rows.filter((r) => r.status === "Klarifikasi Diajukan").length], ["Menunggu Finalisasi", approved.length], ["Selesai", doneCount], ["Tidak Terbukti", rows.filter((r) => r.status === "Rejected").length], ["Disanggah", rows.filter((r) => r.status === "Disanggah").length]].map(([label, count]) => <div className="spm-status-row" key={String(label)}><span>{label}</span><b>{count}</b></div>)}</article></section>
+    <SpmCharts fines={penalties} year={period} month={month} operator={operator} code={category} onMonth={setMonth} onCode={setCategory}/>
     <section className="card spm-panel"><h2>Temuan bulan terpilih</h2><div className="table-wrap"><table className="mtable dt-table"><thead><tr><th><button type="button" className="dt-sort-btn" onClick={() => toggleTSort("date")}>Tanggal{tSortMark("date")}</button></th><th><button type="button" className="dt-sort-btn" onClick={() => toggleTSort("fleet")}>Armada{tSortMark("fleet")}</button></th><th>Operator terpetakan</th><th><button type="button" className="dt-sort-btn" onClick={() => toggleTSort("type")}>Jenis{tSortMark("type")}</button></th><th><button type="button" className="dt-sort-btn" onClick={() => toggleTSort("status")}>Status{tSortMark("status")}</button></th><th><button type="button" className="dt-sort-btn" onClick={() => toggleTSort("tarif")}>Tarif master{tSortMark("tarif")}</button></th><th>Sumber</th></tr></thead><tbody>{sortedRows.slice((tPage - 1) * tPer, tPage * tPer).map((r) => <tr key={r.id}><td data-label="Tanggal">{r.date}</td><td data-label="Armada">{r.fleet}</td><td data-label="Operator">{r.mappedOperator}</td><td data-label="Jenis">{r.type}</td><td data-label="Status"><SpmStatusBadge status={r.status} /></td><td data-label="Tarif master">{money(amountFor(r.type))}</td><td data-label="Sumber">{r.sourceCode || "Impor Dishub"}</td></tr>)}{!rows.length && <tr><td colSpan={7}>Tidak ada temuan untuk filter ini.</td></tr>}</tbody></table></div><SpmPager page={tPage} per={tPer} total={rows.length} onPage={setTPage} onPer={setTPer} /><p className="muted"><BadgeCheck size={14} /> Hanya temuan Disetujui yang dapat masuk penetapan di menu Denda.</p></section>
     </>}
   </div>;

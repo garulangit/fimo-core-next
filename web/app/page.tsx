@@ -1,3 +1,4 @@
+import {ProfitChart} from "@/components/spm/Chart";
 import {withRequestFeedback} from '@/lib/page-feedback';
 import OperationsCalendar from "@/components/dashboard/OperationsCalendar";
 import Link from "next/link";
@@ -90,6 +91,7 @@ async function DashboardPage() {
   if(!result.ok)throw new Error('Gagal membaca dashboard.');
   const data=await result.json() as {today:string;buses:{id:string;no_polisi:string;hull_no:string|null;route:string|null}[];bookings:Bk[];claims:Cl[];
     spm:{month:string;count:number}[];revenue:{key:string;revenue:string;year_total:string}[];pipeline:{status:string;value:string}[];
+    comparison:{m:number;profit:string;fines:string}[];
     subsidy?:{requested:string;approved:string;pct:number}};
   const {today,buses,bookings,claims}=data,year=Number(today.slice(0,4));
   const hasBranding=has('branding.booking.view')||has('branding.bus.view'),hasClaim=has('claim.claim.view'),hasSpm=has('spm.view'),canAddBranding=has('branding.booking.view') && has('branding.booking.manage');
@@ -489,6 +491,7 @@ async function DashboardPage() {
         ...(hasClaim?["Klaim subsidi"]:[]), ...(has("branding.documents.view")?["Nota Dinas"]:[]),
         ...(has("branding.reports.view")?["Klaim branding"]:[])
       ]}/>
+      {!!data.comparison?.length&&<ProfitChart year={year} data={data.comparison}/>}
 
       {(hasBranding || hasClaim || hasSpm) && (
         <>
