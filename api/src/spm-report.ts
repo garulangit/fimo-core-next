@@ -34,18 +34,14 @@ export class SpmReports {
     return db.transaction(async tx=>{
       await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
       const range=sql`occurred_date>=${month+'-01'}::date AND occurred_date<${month+'-01'}::date+interval '1 month'`;
-      const findings=(await tx.execute(sql`SELECT occurred_date::text,occurred_time::text,coalesce(hull_no,no_polisi,source_identifier) fleet_no,
+      const findings=(await tx.execute(sql`SELECT occurred_date::text,occurred_time::text,source_identifier fleet_no,explanation,
+        (SELECT deskripsi_pelanggaran FROM spm_rates WHERE kode_pelanggaran=violation_code) description,
+        coalesce((SELECT snapshot->>'rate' FROM spm_penalties WHERE finding_id=spm_reconciliation.id),rate::text) tariff,
+        coalesce((SELECT amount FROM spm_penalties WHERE finding_id=spm_reconciliation.id),nominal)::text line_amount,
         ${operator} operator,violation_code,status,clarification,eligible,dishub_evidence,operator_evidence,dishub_duration_min,operator_duration_min
         FROM spm_reconciliation WHERE ${range} ORDER BY occurred_date,source_identifier,id`)).rows as unknown as AppendixFinding[];
       if(!findings.length)throw new NotFoundException('Belum ada data periode ini.');
-      const totals=(await tx.execute(sql`SELECT ${operator} op,count(*) FILTER(WHERE eligible)::int confirmed,
-        count(*) FILTER(WHERE clarification)::int clarified,coalesce(sum(nominal) FILTER(WHERE eligible),0)::text amount
-        FROM spm_reconciliation WHERE ${range} GROUP BY GROUPING SETS((${operator}),())`)).rows;
-      const summary=['PT AMI','PT JTT',...new Set(findings.map(r=>r.operator).filter(op=>!['PT AMI','PT JTT','Belum terklasifikasi'].includes(op))),'Belum terklasifikasi'].map(op=>{
-        const row=totals.find(r=>r.op===op);return [op,String(row?.confirmed??0),String(row?.clarified??0),currency(String(row?.amount??0))];
-      });
-      const total=totals.find(r=>r.op===null)!;
-      const bytes=await renderSpmLetter(month,findings,summary,['TOTAL',String(total.confirmed),String(total.clarified),currency(String(total.amount))]);
+      const bytes=await renderSpmLetter(month,findings);
       await auditSpm(tx,actor.id,actor.id,'spm.reconciliation.report',{month,count:findings.length});
       return new StreamableFile(bytes,{type:'application/pdf',disposition:'attachment; filename="Surat-Klarifikasi-SPM-'+month+'.pdf"'});
     });

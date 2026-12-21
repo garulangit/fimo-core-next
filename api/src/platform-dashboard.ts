@@ -30,7 +30,15 @@ export class DashboardController{
         sum((v.effective_snapshot->>'totalWithPpn')::numeric)::text value FROM booking_details d JOIN booking_groups g ON g.id=d.group_id JOIN booking_values v ON v.id=d.id GROUP BY 1`);
       const [subsidy]=await read('claim.reports.view',sql`SELECT coalesce(sum(requested),0)::text requested,coalesce(sum(disbursed),0)::text approved,
         coalesce(round(100*sum(disbursed)/nullif(sum(requested),0)),0)::int pct FROM claim_monthly_recap WHERE extract(year FROM period)=extract(year FROM booking_today())`);
-      return {today:today.today,buses,bookings,claims,spm,revenue,pipeline,subsidy};
+      const comparison=actor.permissions.includes('spm.view')?await read('claim.reports.view',sql`
+        WITH profit AS (SELECT c.period_month AS m,sum(v.total_profit) AS value FROM claims c
+          JOIN claim_calculations v ON v.claim_id=c.id AND v.verified
+          WHERE c.archived_at IS NULL AND c.status IN ('APPROVED','COMPLETED') AND c.period_year=extract(year FROM booking_today()) GROUP BY 1),
+        fines AS (SELECT substring(snapshot->>'occurred_date',6,2)::int AS m,sum(amount) AS value
+          FROM spm_penalties WHERE doc_status='Finalized' AND left(snapshot->>'occurred_date',4)=to_char(booking_today(),'YYYY') GROUP BY 1)
+        SELECT m,coalesce(profit.value,0)::text profit,coalesce(fines.value,0)::text fines
+        FROM generate_series(1,12) m LEFT JOIN profit USING(m) LEFT JOIN fines USING(m) ORDER BY m`):[];
+      return {comparison,today:today.today,buses,bookings,claims,spm,revenue,pipeline,subsidy};
     });
   }
 }

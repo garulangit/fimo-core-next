@@ -148,3 +148,97 @@ describe('SPM API',()=>{
     assert.equal((await sql("SELECT count(*)::int n FROM spm_audit WHERE entity_id=$1 AND action='spm.penalty.status'",[penalty]))[0].n,1);
   });
 });
+
+describe('Rekonsiliasi lintas operator dan berita acara',()=>{
+ const period='2025-02';
+ const entry=(fleet,time,duration,extra={})=>({...finding(fleet,'OP-006',time,duration),date:period+'-05',...extra});
+ const info={kind:'BA',number:'SYN/II/25',periods:[period],operator:'PT JTT',issued:'2025-04-01',signer:'SYN',title:'SYN'};
+ it('maps mixed A/J by operator and numeric hull and checks the time gap, written duration and notes',async()=>{
+  await sql("INSERT INTO buses(no_polisi,hull_no,operator) VALUES('SYN 071 A','071','PT AMI'),('SYN 71 J','71','PT JTT')");
+  const rows=[entry('J071','08:00',180),entry('A071','09:00',180),entry('A071','10:00',180),
+   entry('A071','11:00',180),entry('A071','12:00',180),entry('A071','13:00',null,{code:'OP-028'})];
+  assert.equal((await ingest('DISHUB',rows)).inserted,6);
+  const reported=[entry('J71','08:00',199),entry('A071','09:00',200),entry('A071','10:00',180,{stopAt:'10:00',resumeAt:'13:10'}),
+    entry('A071','11:00',180,{evidence:'SYN correction'}),entry('A071','12:00',179),rows[5]];
+  const response=await ingest('OPERATOR',reported,'AUTO');
+  assert.equal(response.automatic,2);
+  assert.deepEqual(response,await ingest('OPERATOR',reported,'AUTO'));
+  const list=await success('findings?month='+period+'&page=1&sort=date');
+  assert.deepEqual(list.counts,{auto:2,review:3,clarification:1});
+  const row=t=>list.findings.find(x=>x.time===t);
+  assert.equal(row('08:00').operator,'PT JTT');assert.equal(row('08:00').fleet,'71');
+  assert.equal(row('09:00').mappedOperator,'PT AMI');assert.match(row('09:00').reviewReason,/20 menit/);
+  assert.match(row('10:00').reviewReason,/tertulis/);assert.match(row('11:00').reviewReason,/Keterangan/);
+  assert.equal(row('12:00').eligible,false);assert.equal(row('13:00').automatic,true);
+  const path='findings/'+row('11:00').id;
+  assert.equal((await call(path,'PATCH',{status:'Disanggah'})).status,400);
+  await success(path,'PATCH',{status:'Disanggah',explanation:'SYN selisih'});
+  const retried=await ingest('OPERATOR',[entry('A071','11:00',180)],'AUTO');
+  assert.equal(retried.manualKept,1);
+  assert.equal((await success('findings?month='+period+'&queue=disputed')).findings.length,1);
+ });
+ it('checks preview, access, monthly scope and immutable BA before publishing a multi-month letter',async()=>{
+  const row=entry('J071','07:00',200,{date:'2025-03-01'});
+  await ingest('DISHUB',[row]);await ingest('OPERATOR',[row],'AUTO');
+  assert.equal((await call('documents','POST',info,'reader')).status,403);
+  assert.equal((await call('documents','POST',info)).status,409);
+  for(const m of [period,'2025-03']){
+   const post={period:m,operator:'PT JTT'};
+   assert.equal((await success('penalties','POST',post)).created,1);
+   assert.equal((await success('penalties','POST',post)).created,0);
+   const body={...info,periods:[m],number:info.number+'-'+m};
+   const preview=await success('documents','POST',body);
+   const doc=await PDFDocument.load(Buffer.from(preview.preview,'base64'));
+   assert.ok(doc.getPageCount()>=2);assert.ok(doc.getPage(0).getWidth()<doc.getPage(0).getHeight());
+   const data={...body,confirm:preview.hash};
+   assert.equal((await call('documents','POST',{...data,signer:'SYN changed'})).status,409);
+   const attempts=await Promise.all([call('documents','POST',data),call('documents','POST',data)]);
+   assert.deepEqual(attempts.map(r=>r.status).sort(),[201,409]);
+   const {id}=await attempts.find(r=>r.ok).json();
+   await assert.rejects(sql('DELETE FROM spm_documents WHERE id=$1',[id]));
+   assert.equal((await call('documents/'+id+'/pdf','GET',undefined,'none')).status,403);
+  }
+  const late=entry('J071','14:00',240);
+  assert.equal((await call('findings','POST',{source:'DISHUB',rows:[late],fileName:'SYN.csv'})).status,409);
+  const letter={...info,kind:'LETTER',periods:['2025-03',period],number:'SYN/LETTER'};
+  const preview=await success('documents','POST',letter);
+  const {id}=await success('documents','POST',{...letter,confirm:preview.hash});
+  const list=await success('documents');
+  assert.equal(list.find(d=>d.id===id).total,'1000000.00');
+  const pdf=await call('documents/'+id+'/pdf','GET',undefined,'reader');
+  assert.equal(pdf.headers.get('content-type'),'application/pdf');await PDFDocument.load(await pdf.arrayBuffer());
+  const event={day:'2025-04-03',note:'SYN operator',stage:'Diterima'},path='documents/'+id+'/delivery';
+  assert.equal((await call(path,'POST',event)).status,409);
+  await success(path,'POST',{...event,stage:'Terkirim'});
+  assert.equal((await call(path,'POST',{...event,day:'2025-04-02'})).status,400);
+  await success(path,'POST',event);
+  assert.equal((await call(path,'POST',event)).status,409);
+  assert.equal((await success('documents')).find(d=>d.id===id).delivery.Diterima.note,event.note);
+ });
+ it('holds ambiguous hulls, missing notes and contradictions even below the three-hour limit',async()=>{
+  await sql("INSERT INTO buses(no_polisi,hull_no,operator) VALUES('SYN 900','900','PT JTT'),('SYN 0900','0900','PT JTT')");
+  const entries=[entry('J900','10:00',215),entry('A071','09:00',195,{evidence:''}),entry('A071','11:00',180)]
+    .map(r=>({...r,date:'2025-06-01'}));
+  await ingest('DISHUB',entries);
+  const result=await ingest('OPERATOR',[entries[0],entries[1],{...entries[2],durationMinutes:179,stopAt:'11:00',resumeAt:'14:05'}],'AUTO');
+  assert.equal(result.automatic,0);
+  const {findings}=await success('findings?month=2025-06&queue=review');
+  assert.equal(findings.length,3);assert.equal(findings.find(f=>f.time==='10:00').busId,null);
+  const discrepancy=findings.find(f=>f.time==='11:00');
+  assert.match(discrepancy.reviewReason,/tertulis/);
+  await success('findings/'+discrepancy.id,'PATCH',{status:'Klarifikasi Diajukan',explanation:'SYN diperiksa'});
+  assert.equal((await success('findings?month=2025-06&queue=clarification')).findings[0].eligible,false);
+ });
+ it('limits the dashboard comparison to users with both reporting permissions',async()=>{
+  const read=async()=>await (await fetch(origin+'/api/dashboard',{headers:{cookie:'fimo_session='+sessions.reader}})).json();
+  await sql("INSERT INTO role_permissions VALUES('reader','platform.dashboard.view')");
+  assert.deepEqual((await read()).comparison,[]);
+  await sql("INSERT INTO role_permissions VALUES('reader','claim.reports.view')");
+  const data=await read();
+  assert.equal(data.comparison.length,12);
+  assert.equal(data.comparison[11].fines,data.today.startsWith('2026')?'500000.00':'0');
+  assert.equal(data.comparison[11].profit,'0');
+  await sql("DELETE FROM role_permissions WHERE role='reader' AND permission='spm.view'");
+  assert.deepEqual((await read()).comparison,[]);
+ });
+});
