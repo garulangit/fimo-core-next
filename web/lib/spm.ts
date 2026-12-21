@@ -66,6 +66,7 @@ export interface SpmRate {
 
 /** Bentuk temuan untuk komponen SPM (selaras bentuk demo lama). */
 export interface SpmFinding {
+  paired?:boolean; locked?:boolean; queue?:string; automatic?:boolean; reviewReason?:string|null; sourceIdentifier?:string;
   id: string;
   date: string;
   time: string | null;

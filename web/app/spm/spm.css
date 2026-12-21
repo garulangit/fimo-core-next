@@ -1,0 +1,55 @@
+/* Keep SPM warnings readable even over translucent cards or a changing theme. */
+.main :is(.spm-banner, .spm-note, .spm-panel .tag:not(.on), .spm-panel .pill-warn, .rate-table .pill-warn) {
+  color: #613306;
+  background: #fff2cc;
+  border: 1px solid #c89535;
+  font-weight: 600;
+}
+html[data-theme=dark] .main :is(.spm-banner, .spm-note, .spm-panel .tag:not(.on), .spm-panel .pill-warn, .rate-table .pill-warn) {
+  color: #ffe099;
+  background: #422c0f;
+  border-color: #ad8038;
+}
+.main .spm-banner {font-size:14px;line-height:1.5}
+.main .spm-banner :is(b,span,svg) {color:inherit}
+.main .spm-banner b {font-weight:800}
+.main .spm-demo .spm-banner {flex-wrap:nowrap}
+.main .spm-demo .spm-banner svg {margin-top:2px}
+.main .spm-source-upload .spm-banner.warn {display:grid;gap:5px;font-size:13px}
+.main .spm-import-category .tag {font-size:12px;white-space:normal}
+.main .spm-panel .pill-info {color:#075951;background:#dbf4ef}
+html[data-theme=dark] .main .spm-panel .pill-info {color:#99f6e4;background:#113d39}
+.main :is(.spm-panel,.spm-demo,.spm-work,.spm-filters) :is(input,textarea)::placeholder {
+  opacity:1;
+  color:var(--muted);
+}
+/* Switch text and surface together when loading finishes or a control becomes available. */
+.main :is(.spm-panel,.spm-work,.spm-demo) :is(.btn,.dt-page-link) {
+  transition-property:box-shadow,transform;
+}
+.main :is(.spm-panel,.spm-work,.spm-demo) :is(.btn,.dt-page-link):disabled {
+  opacity:1;
+  color:#475569;
+  background:#e2e8f0;
+  border-color:#b8c3d1;
+}
+html[data-theme=dark] .main :is(.spm-panel,.spm-work,.spm-demo) :is(.btn,.dt-page-link):disabled {
+  color:#cbd5e1;
+  background:#303d4c;
+  border-color:#536279;
+}
+.spm-work {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.spm-work .spm-panel,.spm-plots .spm-panel {min-width:0}
+.spm-work .spm-filters,.spm-months,.spm-tabs {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spm-work .spm-filters {align-items:end}
+.spm-form,.spm-plots {display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;min-width:0}
+.spm-form {margin-block:18px}
+.spm-form label {display:grid;gap:6px;min-width:0}
+.spm-form :is(input:not([type=checkbox]),textarea) {width:100%;padding:10px;background:transparent;color:inherit;border:1px solid #8493aa88;border-radius:9px}
+.spm-form .wide,.spm-months {grid-column:1/-1}
+.spm-months label {display:flex;gap:6px;align-items:center}
+.spm-months input {width:auto}
+.spm-value {font-weight:700;font-size:21px;margin:12px 0}
+.spm-rank {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border:0;border-bottom:1px solid #8493aa33;background:transparent;color:inherit;width:100%;padding:12px 0;font-size:13px}
+button.spm-rank:hover {text-decoration:underline;cursor:pointer}
+@media(max-width:950px){.spm-form,.spm-plots {grid-template-columns:minmax(0,1fr)}}
