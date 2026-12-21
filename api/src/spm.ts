@@ -113,6 +113,25 @@ export class SpmController {
       await auditSpm(tx,actor.id,id,'spm.reconcile',{input:p,result:row});return {ok:true,...row};
     });
   }
+  @Post('findings/approve-matched')
+  async approveMatched(@Req() req:RequestContext){
+    const actor=await authorize(req,'spm.manage',true);
+    return db.transaction(async tx=>{
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('spm.determine'))`);
+      const mapped=(await tx.execute(sql`UPDATE spm_findings f SET bus_id=b.id FROM buses b
+        WHERE f.bus_id IS NULL AND f.status='Matched'
+        AND b.hull_no=regexp_replace(f.source_identifier,'^[A-Za-z]+0*','')
+        AND upper(btrim(b.operator))=CASE WHEN f.operator_reported='PT AMI' THEN 'AMI' WHEN f.operator_reported='PT JTT' THEN 'JTT' ELSE upper(btrim(coalesce(f.operator_reported,''))) END
+        RETURNING f.id`)).rows.length;
+      const approved=(await tx.execute(sql`UPDATE spm_findings SET status='Disetujui',auto_approved=true,review_reason=NULL
+        WHERE status='Matched' AND bus_id IS NOT NULL
+        AND NOT EXISTS(SELECT FROM spm_penalties p WHERE p.finding_id=spm_findings.id)
+        RETURNING id`)).rows;
+      for(const r of approved) await auditSpm(tx,actor.id,String(r.id),'spm.approve-matched',{});
+      const unmapped=(await tx.execute(sql`SELECT count(*)::int n FROM spm_findings WHERE status='Matched' AND bus_id IS NULL`)).rows[0].n;
+      return {mapped,approved:approved.length,unmapped};
+    });
+  }
   @Get('reconciliation/summary')
   async summary(@Req() req:RequestContext){
     await authorize(req,'spm.view');
